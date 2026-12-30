@@ -1,0 +1,75 @@
+{
+  "name": "Agent RAG — baza wiedzy firmy (prototyp)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agent-rag",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "n1",
+      "name": "Webhook — pytanie klienta",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst q = ($json.body?.pytanie || $json.pytanie || '').toLowerCase();\nconst kb = $json.baza_wiedzy || '';\nconst rules = [\n {k:['przegląd','przeglad'], a:'Przegląd instalacji grzewczej kosztuje 350 zł, a wizyta trwa ok. 60 minut.', s:'Usługi i ceny'},\n {k:['dojazd','gratis'], a:'Dojazd na terenie Warszawy jest gratis przy usłudze powyżej 300 zł; poniżej 300 zł dojazd kosztuje 60 zł.', s:'Zasady'},\n {k:['kominiar','gazow'], a:'Nie wykonujemy prac gazowych ani przeglądów kominiarskich.', s:'Zasady'},\n {k:['gwarancj','pomp'], a:'Wymiana pompy obiegowej kosztuje od 900 zł z częścią, gwarancja 24 miesiące.', s:'Usługi i ceny'},\n {k:['udrażnianie','udraznianie','awaryjn'], a:'Awaryjne udrażnianie instalacji kosztuje 450 zł w dni robocze 8:00–18:00 i 650 zł poza tymi godzinami oraz w weekendy.', s:'Usługi i ceny'},\n {k:['faktur','płatno','platno','przelew','kart'], a:'Płatność kartą lub przelewem po wykonaniu usługi; faktura w 3 dni robocze.', s:'Zasady'},\n {k:['reklamacj'], a:'Reklamacje przyjmujemy mailowo i odpowiadamy w 2 dni robocze.', s:'Zasady'},\n];\nconst booking = ['umów','umow','wizyt','termin','jutro'].some(w=>q.includes(w));\nif (booking) return [{json:{odpowiedz:'Termin potwierdza koordynator. Proszę o imię, telefon i adres — przekażę zgłoszenie człowiekowi.', zrodlo:null, do_czlowieka:true, powod:'umówienie wizyty wymaga potwierdzenia człowieka (human-in-the-loop)'}}];\nconst hit = rules.find(r=>r.k.some(w=>q.includes(w)));\nif (hit) return [{json:{odpowiedz:hit.a, zrodlo:hit.s, do_czlowieka:false}}];\nreturn [{json:{odpowiedz:'Nie mam tej informacji w bazie wiedzy. Przekazuję pytanie człowiekowi, który odpowie najszybciej, jak to możliwe.', zrodlo:null, do_czlowieka:true, powod:'brak odpowiedzi w bazie wiedzy — agent nie zgaduje'}}];\n"
+      },
+      "id": "n2",
+      "name": "Wyszukiwanie w bazie wiedzy i odpowiedź",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "options": {}
+      },
+      "id": "n3",
+      "name": "Odpowiedź JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook — pytanie klienta": {
+      "main": [
+        [
+          {
+            "node": "Wyszukiwanie w bazie wiedzy i odpowiedź",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wyszukiwanie w bazie wiedzy i odpowiedź": {
+      "main": [
+        [
+          {
+            "node": "Odpowiedź JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
